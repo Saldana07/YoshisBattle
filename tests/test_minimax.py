@@ -8,6 +8,8 @@ QUE VERIFICA:
     - Con y sin poda alfa-beta se obtienen el mismo valor y la misma jugada, y con
       poda se expanden menos (o iguales) nodos.
     - Las jugadas que toman moneda se exploran primero.
+    - decidir_por_nivel usa profundidad 2, 4 y 6 y rechaza niveles desconocidos.
+    - En experto, una jugada tarda menos de 5 segundos.
     - decidir no modifica el estado y rechaza estados invalidos (turno del humano,
       partida terminada, profundidad menor que 1).
     - Los contadores de nodos y hojas tienen sentido.
@@ -116,6 +118,28 @@ class TestMinimax(unittest.TestCase):
             minimax.decidir(terminado, 2, evaluar=diferencia_de_puntos)
         with self.assertRaises(ValueError):
             minimax.decidir(estado, 0, evaluar=diferencia_de_puntos)
+
+    def test_profundidad_por_nivel(self):
+        estado = estados_aleatorios(1)[0]
+        esperadas = {constantes.PRINCIPIANTE: 2, constantes.INTERMEDIO: 4,
+                     constantes.EXPERTO: 6}
+        for nivel, profundidad in esperadas.items():
+            with self.subTest(nivel=nivel):
+                decision = minimax.decidir_por_nivel(estado, nivel,
+                                                     evaluar=diferencia_de_puntos)
+                self.assertEqual(decision.profundidad, profundidad)
+
+    def test_nivel_desconocido(self):
+        estado = estados_aleatorios(1)[0]
+        with self.assertRaises(ValueError):
+            minimax.decidir_por_nivel(estado, "Imposible", evaluar=diferencia_de_puntos)
+
+    def test_tiempo_en_experto(self):
+        # Limite acordado: una jugada en experto debe tardar menos de 5 segundos.
+        for estado in estados_aleatorios(3, semilla=11):
+            decision = minimax.decidir_por_nivel(estado, constantes.EXPERTO,
+                                                 evaluar=diferencia_de_puntos)
+            self.assertLess(decision.segundos, 5.0)
 
     def test_contadores(self):
         estado = estados_aleatorios(1)[0]

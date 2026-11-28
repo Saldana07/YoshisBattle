@@ -28,6 +28,10 @@ Contrato:
           terminado. Si no se pasa `evaluar`, se usa heuristica.evaluar.
           Con y sin poda el valor y la jugada son los mismos; con poda se expanden
           menos nodos.
+    - decidir_por_nivel(estado, nivel, evaluar=None, usar_poda=True) -> Decision
+          Busca la profundidad del nivel en constantes.PROFUNDIDAD_POR_NIVEL
+          (Principiante = 2, Intermedio = 4, Experto = 6) y llama a decidir. Lanza
+          ValueError si el nivel no existe.
 Definiciones usadas en el conteo:
     - Nodo expandido: estado del que se generan sus hijos (incluye la raiz).
     - Hoja evaluada: estado donde se corta la busqueda (profundidad 0 o terminal) y
@@ -102,6 +106,14 @@ def decidir(estado, profundidad, evaluar=None, usar_poda=True):
     segundos = time.perf_counter() - inicio
     return Decision(mejor_movimiento, mejor_valor, contador.expandidos, segundos,
                     contador.hojas, profundidad)
+
+
+def decidir_por_nivel(estado, nivel, evaluar=None, usar_poda=True):
+    """Como `decidir`, usando la profundidad del nivel elegido por el usuario."""
+    if nivel not in constantes.PROFUNDIDAD_POR_NIVEL:
+        raise ValueError("Nivel desconocido: " + str(nivel))
+    profundidad = constantes.PROFUNDIDAD_POR_NIVEL[nivel]
+    return decidir(estado, profundidad, evaluar, usar_poda)
 
 
 def valor_minimax(estado, profundidad, alfa, beta, evaluar, contador, usar_poda):
