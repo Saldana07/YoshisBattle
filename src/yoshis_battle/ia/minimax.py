@@ -11,6 +11,8 @@ Responsabilidad:
           pase, util para pruebas y experimentos).
         - Aplicar poda alfa-beta para que el nivel experto (profundidad 6) responda
           en un tiempo razonable. Se puede apagar para comparar en el informe.
+        - Ordenar las jugadas antes de expandirlas (primero las que toman moneda, de
+          mayor valor) para que la poda corte antes.
         - Retornar, ademas de la jugada, datos para el informe: valor, nodos
           expandidos, hojas evaluadas y tiempo.
     NO hace:
@@ -32,6 +34,10 @@ Definiciones usadas en el conteo:
       se llama a la funcion de evaluacion.
     - La profundidad cuenta jugadas individuales: profundidad 2 = una jugada de la
       maquina y la respuesta del humano.
+Desempate:
+    - Entre jugadas con el mismo valor gana la primera en el orden de exploracion:
+      primero las que toman moneda especial, luego normal, luego sin moneda y, entre
+      iguales, el orden de juego/reglas.movimientos_validos.
 """
 import time
 
@@ -83,7 +89,7 @@ def decidir(estado, profundidad, evaluar=None, usar_poda=True):
     mejor_valor = -INFINITO
     alfa = -INFINITO
     beta = INFINITO
-    for destino in reglas.movimientos_validos(estado):
+    for destino in ordenar_jugadas(estado):
         hijo = reglas.aplicar_movimiento(estado, destino)
         valor = valor_minimax(hijo, profundidad - 1, alfa, beta, evaluar, contador,
                               usar_poda)
@@ -116,7 +122,7 @@ def valor_minimax(estado, profundidad, alfa, beta, evaluar, contador, usar_poda)
     if estado.turno == constantes.VERDE:
         # Nodo MAX: la maquina busca el valor mas alto.
         mejor = -INFINITO
-        for destino in reglas.movimientos_validos(estado):
+        for destino in ordenar_jugadas(estado):
             hijo = reglas.aplicar_movimiento(estado, destino)
             valor = valor_minimax(hijo, profundidad - 1, alfa, beta, evaluar, contador,
                                   usar_poda)
@@ -130,7 +136,7 @@ def valor_minimax(estado, profundidad, alfa, beta, evaluar, contador, usar_poda)
 
     # Nodo MIN: el humano busca el valor mas bajo.
     mejor = INFINITO
-    for destino in reglas.movimientos_validos(estado):
+    for destino in ordenar_jugadas(estado):
         hijo = reglas.aplicar_movimiento(estado, destino)
         valor = valor_minimax(hijo, profundidad - 1, alfa, beta, evaluar, contador,
                               usar_poda)
@@ -141,3 +147,24 @@ def valor_minimax(estado, profundidad, alfa, beta, evaluar, contador, usar_poda)
         if usar_poda and alfa >= beta:
             break
     return mejor
+
+
+def ordenar_jugadas(estado):
+    """Jugadas validas del jugador de turno, primero las que toman moneda.
+
+    Primero van las que caen en una moneda especial, despues las que caen en una
+    normal y al final las que no toman moneda. Dentro de cada grupo se conserva el
+    orden de reglas.movimientos_validos.
+    """
+    con_especial = []
+    con_normal = []
+    sin_moneda = []
+    for destino in reglas.movimientos_validos(estado):
+        valor = estado.valor_moneda_en(destino)
+        if valor == constantes.VALOR_MONEDA_ESPECIAL:
+            con_especial.append(destino)
+        elif valor == constantes.VALOR_MONEDA_NORMAL:
+            con_normal.append(destino)
+        else:
+            sin_moneda.append(destino)
+    return con_especial + con_normal + sin_moneda

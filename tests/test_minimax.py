@@ -7,6 +7,7 @@ QUE VERIFICA:
     - El valor coincide con un minimax de referencia escrito aparte en esta prueba.
     - Con y sin poda alfa-beta se obtienen el mismo valor y la misma jugada, y con
       poda se expanden menos (o iguales) nodos.
+    - Las jugadas que toman moneda se exploran primero.
     - decidir no modifica el estado y rechaza estados invalidos (turno del humano,
       partida terminada, profundidad menor que 1).
     - Los contadores de nodos y hojas tienen sentido.
@@ -86,6 +87,16 @@ class TestMinimax(unittest.TestCase):
                     self.assertEqual(con_poda.movimiento, sin_poda.movimiento)
                     self.assertLessEqual(con_poda.nodos_expandidos,
                                          sin_poda.nodos_expandidos)
+
+    def test_ordena_primero_las_jugadas_con_moneda(self):
+        # Desde (0, 0) los saltos validos son (1, 2) y (2, 1), en ese orden.
+        estado = Estado(
+            pos_verde=(0, 0),
+            pos_rojo=(7, 7),
+            monedas=frozenset({((2, 1), 3), ((5, 5), 1)}),
+        )
+        self.assertEqual(reglas.movimientos_validos(estado), [(1, 2), (2, 1)])
+        self.assertEqual(minimax.ordenar_jugadas(estado), [(2, 1), (1, 2)])
 
     def test_no_modifica_el_estado(self):
         estado = estados_aleatorios(1)[0]
