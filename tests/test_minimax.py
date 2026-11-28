@@ -5,6 +5,8 @@ QUE VERIFICA:
     - La jugada elegida siempre es una de reglas.movimientos_validos.
     - Si hay una moneda especial a un salto y nada mejor, la maquina la toma.
     - El valor coincide con un minimax de referencia escrito aparte en esta prueba.
+    - Con y sin poda alfa-beta se obtienen el mismo valor y la misma jugada, y con
+      poda se expanden menos (o iguales) nodos.
     - decidir no modifica el estado y rechaza estados invalidos (turno del humano,
       partida terminada, profundidad menor que 1).
     - Los contadores de nodos y hojas tienen sentido.
@@ -70,6 +72,20 @@ class TestMinimax(unittest.TestCase):
                     decision = minimax.decidir(estado, profundidad, evaluar=diferencia_de_puntos)
                     self.assertEqual(decision.valor,
                                      minimax_de_referencia(estado, profundidad))
+
+    def test_alfa_beta_no_cambia_la_decision(self):
+        for estado in estados_aleatorios(5, semilla=7):
+            for profundidad in (2, 3, 4):
+                with self.subTest(profundidad=profundidad):
+                    con_poda = minimax.decidir(estado, profundidad,
+                                               evaluar=diferencia_de_puntos)
+                    sin_poda = minimax.decidir(estado, profundidad,
+                                               evaluar=diferencia_de_puntos,
+                                               usar_poda=False)
+                    self.assertEqual(con_poda.valor, sin_poda.valor)
+                    self.assertEqual(con_poda.movimiento, sin_poda.movimiento)
+                    self.assertLessEqual(con_poda.nodos_expandidos,
+                                         sin_poda.nodos_expandidos)
 
     def test_no_modifica_el_estado(self):
         estado = estados_aleatorios(1)[0]
