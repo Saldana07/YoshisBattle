@@ -10,6 +10,8 @@ QUE VERIFICA:
     - Las jugadas que toman moneda se exploran primero.
     - decidir_por_nivel usa profundidad 2, 4 y 6 y rechaza niveles desconocidos.
     - En experto, una jugada tarda menos de 5 segundos.
+    - Si el humano no tiene jugadas, la busqueda le pasa el turno; si la maquina no
+      tiene jugadas en la raiz, decidir lanza ValueError.
     - decidir no modifica el estado y rechaza estados invalidos (turno del humano,
       partida terminada, profundidad menor que 1).
     - Los contadores de nodos y hojas tienen sentido.
@@ -20,6 +22,7 @@ import random
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "src"))
@@ -140,6 +143,31 @@ class TestMinimax(unittest.TestCase):
             decision = minimax.decidir_por_nivel(estado, constantes.EXPERTO,
                                                  evaluar=diferencia_de_puntos)
             self.assertLess(decision.segundos, 5.0)
+
+    def test_humano_sin_movimientos_pierde_el_turno(self):
+        # Con las reglas reales no pasa, asi que se simula que el rojo no puede moverse.
+        reales = reglas.movimientos_validos
+
+        def rojo_bloqueado(estado, jugador=None):
+            jugador = jugador or estado.turno
+            return [] if jugador == constantes.ROJO else reales(estado, jugador)
+
+        estado = Estado(
+            pos_verde=(0, 0),
+            pos_rojo=(7, 7),
+            monedas=frozenset({((2, 1), 3), ((5, 5), 1)}),
+        )
+        with mock.patch.object(reglas, "movimientos_validos", side_effect=rojo_bloqueado):
+            decision = minimax.decidir(estado, 3, evaluar=diferencia_de_puntos)
+        # Verde toma la especial; rojo pasa; verde vuelve a jugar.
+        self.assertEqual(decision.movimiento, (2, 1))
+        self.assertEqual(decision.valor, 3)
+
+    def test_maquina_sin_movimientos(self):
+        estado = estados_aleatorios(1)[0]
+        with mock.patch.object(reglas, "movimientos_validos", return_value=[]):
+            with self.assertRaises(ValueError):
+                minimax.decidir(estado, 2, evaluar=diferencia_de_puntos)
 
     def test_contadores(self):
         estado = estados_aleatorios(1)[0]

@@ -18,7 +18,7 @@ Responsabilidad:
     NO hace:
         - No conoce la interfaz ni el flujo de la partida.
         - No define la heuristica.
-Importa de:    constantes, juego/reglas.py, ia/heuristica.py.
+Importa de:    constantes, modelo/estado.py, juego/reglas.py, ia/heuristica.py.
 Lo importan:   controlador/partida.py, tests/test_minimax.py.
 Contrato:
     - Decision: objeto con movimiento, valor, nodos_expandidos, segundos,
@@ -38,6 +38,12 @@ Definiciones usadas en el conteo:
       se llama a la funcion de evaluacion.
     - La profundidad cuenta jugadas individuales: profundidad 2 = una jugada de la
       maquina y la respuesta del humano.
+Yoshi sin movimientos:
+    - Con las reglas actuales no deberia pasar (un caballo siempre tiene al menos dos
+      saltos y el rival solo bloquea uno), pero la busqueda lo soporta: si el jugador
+      de turno no tiene jugadas, pierde el turno y la busqueda sigue con el rival,
+      gastando un nivel de profundidad. Es el mismo criterio del controlador.
+    - Si la maquina no tiene jugadas en la raiz, decidir lanza ValueError.
 Desempate:
     - Entre jugadas con el mismo valor gana la primera en el orden de exploracion:
       primero las que toman moneda especial, luego normal, luego sin moneda y, entre
@@ -47,6 +53,7 @@ import time
 
 from .. import constantes
 from ..juego import reglas
+from ..modelo.estado import Estado
 from . import heuristica
 
 INFINITO = float("inf")
@@ -87,13 +94,17 @@ def decidir(estado, profundidad, evaluar=None, usar_poda=True):
     contador = Contador()
     inicio = time.perf_counter()
 
+    jugadas = ordenar_jugadas(estado)
+    if len(jugadas) == 0:
+        raise ValueError("La maquina no tiene jugadas validas: el turno debe pasar.")
+
     # La raiz es un nodo MAX: la maquina elige la jugada de mayor valor.
     contador.expandidos += 1
     mejor_movimiento = None
     mejor_valor = -INFINITO
     alfa = -INFINITO
     beta = INFINITO
-    for destino in ordenar_jugadas(estado):
+    for destino in jugadas:
         hijo = reglas.aplicar_movimiento(estado, destino)
         valor = valor_minimax(hijo, profundidad - 1, alfa, beta, evaluar, contador,
                               usar_poda)
@@ -130,11 +141,20 @@ def valor_minimax(estado, profundidad, alfa, beta, evaluar, contador, usar_poda)
         return evaluar(estado)
 
     contador.expandidos += 1
+    jugadas = ordenar_jugadas(estado)
+
+    if len(jugadas) == 0:
+        # El jugador de turno no puede moverse: pierde el turno y juega el rival.
+        sin_mover = Estado(estado.pos_verde, estado.pos_rojo, estado.monedas,
+                           estado.puntos_verde, estado.puntos_rojo,
+                           Estado.rival(estado.turno))
+        return valor_minimax(sin_mover, profundidad - 1, alfa, beta, evaluar,
+                             contador, usar_poda)
 
     if estado.turno == constantes.VERDE:
         # Nodo MAX: la maquina busca el valor mas alto.
         mejor = -INFINITO
-        for destino in ordenar_jugadas(estado):
+        for destino in jugadas:
             hijo = reglas.aplicar_movimiento(estado, destino)
             valor = valor_minimax(hijo, profundidad - 1, alfa, beta, evaluar, contador,
                                   usar_poda)
@@ -148,7 +168,7 @@ def valor_minimax(estado, profundidad, alfa, beta, evaluar, contador, usar_poda)
 
     # Nodo MIN: el humano busca el valor mas bajo.
     mejor = INFINITO
-    for destino in ordenar_jugadas(estado):
+    for destino in jugadas:
         hijo = reglas.aplicar_movimiento(estado, destino)
         valor = valor_minimax(hijo, profundidad - 1, alfa, beta, evaluar, contador,
                               usar_poda)
