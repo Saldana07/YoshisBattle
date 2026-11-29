@@ -29,18 +29,59 @@ PENDIENTE (decision de equipo, va al informe):
     - Ajustar los pesos con partidas de prueba y dejar los resultados en docs/informe/.
 """
 from __future__ import annotations
+from collections import deque
 
-from .. import constantes  # noqa: F401  (se usa al implementar)
+from .. import constantes
+from ..juego import reglas
 from ..modelo.estado import Casilla, Estado
+from ..modelo.movimiento import saltos_desde
 
 UTILIDAD_VICTORIA = 1_000.0
 
 
 def distancia_caballo(origen: Casilla, destino: Casilla) -> int:
-    """Minimo numero de saltos de caballo para ir de `origen` a `destino`."""
-    raise NotImplementedError("PENDIENTE: ia/heuristica.py distancia_caballo")
+    if origen == destino:
+        return 0
+    pendientes = deque([(origen, 0)])
+    visitados = {origen}
+
+    while pendientes:
+        actual, distancia = pendientes.popleft()
+        for siguiente in saltos_desde(actual):
+            if siguiente == destino:
+                return distancia + 1
+            
+            if siguiente not in visitados:
+                visitados.add(siguiente)
+                pendientes.append((siguiente, distancia + 1))
+    
+    raise ValueError("No existe una ruta entre las casillas")
 
 
 def evaluar(estado: Estado) -> float:
-    """Valor heuristico de `estado` para la maquina (verde)."""
-    raise NotImplementedError("PENDIENTE: ia/heuristica.py evaluar")
+    if reglas.es_terminal(estado):
+        ganador = reglas.ganador(estado)
+
+        if ganador == constantes.VERDE:
+            return UTILIDAD_VICTORIA
+        
+        if ganador == constantes.ROJO:
+            return -UTILIDAD_VICTORIA
+        
+        return 0.0 
+    
+    h= 30.0 * (estado.puntos_verde - estado.puntos_rojo)
+
+    for casilla, valor in estado.monedas:
+        distancia_verde = distancia_caballo(estado.pos_verde, casilla)
+        distancia_rojo = distancia_caballo(estado.pos_rojo, casilla)
+
+        h += 8.0* valor / (1 + distancia_verde)
+        h -= 8.0* valor / (1 + distancia_rojo)
+
+    movilidad_verde = len( reglas.movimientos_validos(estado, constantes.VERDE))
+    movilidad_rojo = len( reglas.movimientos_validos(estado, constantes.ROJO))
+    h += 2.0 * (movilidad_verde - movilidad_rojo)
+
+    return max(-UTILIDAD_VICTORIA, min(UTILIDAD_VICTORIA, h))
+
