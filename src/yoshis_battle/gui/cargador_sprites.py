@@ -16,8 +16,8 @@ Responsabilidad:
           (misma pose, distinto color).
         - Cargar las animaciones de las monedas: "idle" (girando, 30 cuadros) y "get"
           (al recogerla, 8 cuadros), recortadas al area donde de verdad hay moneda.
-        - Escalarlos sin suavizar (pygame.transform.scale con factor entero), igual que
-          en AgroBot.
+        - Escalarlos con factor entero y sin suavizar (pixeles nitidos). Existe la opcion
+          SUAVIZAR_ESCALADO (Scale2x), apagada porque se ve borrosa con esta hoja.
         - Si falta un sprite, devolver un reemplazo dibujado (circulo o casilla de
           color) para que el juego no se caiga.
         - Dar la ruta de la fuente de titulos (assets/sprites/font/SuperMario256.ttf)
@@ -128,6 +128,10 @@ FILA_ESPERAR = (183, ALTO_FILA_CAMINAR, [(244, 22), (271, 22), (298, 22), (325, 
 ANIMACION_ESPERAR = "esperar"
 # Que fraccion del alto de la casilla puede ocupar un Yoshi.
 FRACCION_YOSHI = 0.96
+# Con True, al agrandar un sprite 2 veces o mas se suaviza el pixel art con Scale2x. Se
+# probo y se ve borroso (la hoja de Yoshi solo mide 24 x 38 px), asi que queda en False:
+# pixeles cuadrados y nitidos. Para verlos mas finos hace falta un Yoshi de mayor resolucion.
+SUAVIZAR_ESCALADO = False
 
 # ---------------------------------------------------------------- monedas
 # clave -> (carpeta, nombre base de los cuadros, fraccion de la casilla que ocupa)
@@ -180,12 +184,29 @@ def _factor_entero(ancho: int, alto: int, ancho_max: int, alto_max: int) -> floa
     return min(ancho_max / ancho, alto_max / alto)
 
 
+def _escalar_suave(imagen: pygame.Surface, destino: tuple[int, int]) -> pygame.Surface:
+    """Agranda pixel art sin cuadritos gruesos: Scale2x hasta pasar el doble del tamano
+    final (suaviza las diagonales sin inventar colores) y luego se reduce con suavizado.
+    Si algo falla, usa el escalado de siempre."""
+    try:
+        grande = imagen
+        veces = 0
+        while grande.get_width() < destino[0] * 2 and veces < 4:
+            grande = pygame.transform.scale2x(grande)
+            veces += 1
+        return pygame.transform.smoothscale(grande, destino)
+    except (pygame.error, ValueError, TypeError):
+        return pygame.transform.scale(imagen, destino)
+
+
 def _escalar(imagen: pygame.Surface, factor: float) -> pygame.Surface:
     if factor == 1:
         return imagen.copy()
     ancho, alto = imagen.get_size()
-    return pygame.transform.scale(
-        imagen, (max(1, round(ancho * factor)), max(1, round(alto * factor))))
+    destino = (max(1, round(ancho * factor)), max(1, round(alto * factor)))
+    if SUAVIZAR_ESCALADO and factor >= 2:
+        return _escalar_suave(imagen, destino)
+    return pygame.transform.scale(imagen, destino)
 
 
 def _escalar_entero(imagen: pygame.Surface, ancho_max: int, alto_max: int) -> pygame.Surface:
