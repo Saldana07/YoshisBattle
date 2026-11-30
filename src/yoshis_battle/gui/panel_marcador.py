@@ -5,7 +5,8 @@ Objetivo:      Mostrar en todo momento los puntos de cada jugador, de quien es e
 Responsabilidad:
     SI hace:
         - Dibujar el marcador: puntos de la maquina (verde) y del humano (rojo), cada
-          uno en una tarjeta con su Yoshi; la tarjeta del jugador de turno se resalta.
+          uno en una tarjeta con su Yoshi (con sombra en el piso) y los puntos grandes; la
+          tarjeta del jugador de turno se resalta.
         - Indicar el turno ("Tu turno" / "La maquina esta pensando...") o, si la
           partida termino, quien gano.
         - Mostrar el nivel (con su profundidad), las monedas que quedan y los puntos
@@ -33,6 +34,8 @@ from . import estilo
 from .cargador_sprites import ANIMACION_CELEBRAR, cargar_animaciones_yoshi, cargar_sprites
 
 ALTO_TARJETA = 108
+X_YOSHI = 48               # centro del Yoshi dentro de la tarjeta
+COLOR_SOMBRA_PISO = (34, 41, 69)  # sombra suave bajo los pies, sobre COLOR_TARJETA
 TAMANO_ICONO_YOSHI = 84   # con la hoja actual da un Yoshi de ~48 x 76 (factor 2)
 ANCHO_ZONA_ICONO = 50
 TAMANO_ICONO_MONEDA = 40
@@ -53,7 +56,7 @@ class PanelMarcador:
                               constantes.VALOR_MONEDA_NORMAL: monedas["moneda_normal"]}
 
         self._f_titulo = estilo.fuente(estilo.FAMILIA_TITULO, "regular", 30)
-        self._f_puntos = estilo.fuente(estilo.FAMILIA_TITULO, "regular", 40)
+        self._f_puntos = estilo.fuente(estilo.FAMILIA_TITULO, "regular", 52)
         self._f_nombre = estilo.fuente(estilo.FAMILIA_PIXEL, "bold", 22)
         self._f_seccion = estilo.fuente(estilo.FAMILIA_PIXEL, "medium", 17)
         self._f_texto = estilo.fuente(estilo.FAMILIA_TEXTO, "regular", 15)
@@ -61,8 +64,8 @@ class PanelMarcador:
         self._f_chico = estilo.fuente(estilo.FAMILIA_TEXTO, "regular", 13)
 
         self._datos_jugador = {
-            constantes.VERDE: ("Máquina", "Yoshi verde · MAX", estilo.COLOR_VERDE),
-            constantes.ROJO: ("Tú", "Yoshi rojo · MIN", estilo.COLOR_ROJO),
+            constantes.VERDE: ("Máquina", "Verde · MAX", estilo.COLOR_VERDE),
+            constantes.ROJO: ("Tú", "Rojo · MIN", estilo.COLOR_ROJO),
         }
 
     # ------------------------------------------------------------ dibujo
@@ -118,40 +121,39 @@ class PanelMarcador:
             borde, grosor = (color, 3) if activo else (estilo.COLOR_BORDE, 1)
         estilo.dibujar_caja(superficie, rect, estilo.COLOR_TARJETA, borde=borde,
                             grosor=grosor, radio=14)
-        # Franja de color a la izquierda.
-        pygame.draw.rect(superficie, color, (rect.left, rect.top + 14, 6, rect.height - 28),
-                         border_radius=3)
 
-        # El de turno camina en su sitio; el ganador levanta los brazos.
+        # Yoshi con su sombra en el piso: el de turno camina en su sitio y el ganador
+        # levanta los brazos.
+        pie = (rect.left + X_YOSHI, rect.bottom - 22)
+        pygame.draw.ellipse(superficie, COLOR_SOMBRA_PISO, (pie[0] - 28, pie[1] - 7, 56, 12))
         if celebra:
             cuadros, animado = self._icono_celebrar[jugador], True
         else:
             cuadros, animado = self._icono_yoshi[jugador], activo
         indice = (pygame.time.get_ticks() // MS_POR_CUADRO_ICONO) % len(cuadros) if animado else 0
         icono = cuadros[indice]
-        centro_icono = rect.left + 16 + ANCHO_ZONA_ICONO // 2
-        superficie.blit(icono, icono.get_rect(
-            midbottom=(centro_icono, rect.centery + icono.get_height() // 2)))
+        superficie.blit(icono, icono.get_rect(midbottom=pie))
 
-        texto_x = rect.left + 16 + ANCHO_ZONA_ICONO + 12
+        texto_x = rect.left + 92
         estilo.dibujar_texto(superficie, nombre, self._f_nombre, estilo.COLOR_TEXTO,
-                             (texto_x, rect.top + 22))
+                             (texto_x, rect.top + 16))
         estilo.dibujar_texto(superficie, detalle, self._f_chico, estilo.COLOR_TEXTO_SUAVE,
-                             (texto_x, rect.top + 52))
+                             (texto_x, rect.top + 46))
         if activo or celebra:
             texto, fondo = ("GANADOR", estilo.COLOR_DORADO) if celebra else ("TURNO", color)
             etiqueta = self._f_chico.render(texto, True, estilo.COLOR_FONDO)
             caja = etiqueta.get_rect().inflate(14, 6)
-            caja.topleft = (texto_x, rect.top + 74)
+            caja.topleft = (texto_x, rect.top + 70)
             estilo.dibujar_caja(superficie, caja, fondo, radio=caja.height // 2)
             superficie.blit(etiqueta, etiqueta.get_rect(center=caja.center))
 
-        derecha = rect.right - 16
-        rect_puntos = estilo.dibujar_texto(superficie, str(puntos), self._f_puntos, color,
-                                           (derecha, rect.centery - 6), ancla="midright",
-                                           sombra=estilo.COLOR_SOMBRA)
-        estilo.dibujar_texto(superficie, "pts", self._f_chico, estilo.COLOR_TEXTO_SUAVE,
-                             (rect_puntos.centerx, rect_puntos.bottom + 2), ancla="midtop")
+        # Puntos grandes a la derecha.
+        derecha = rect.right - 18
+        estilo.dibujar_texto(superficie, str(puntos), self._f_puntos, color,
+                             (derecha, rect.centery - 4), ancla="midright",
+                             sombra=estilo.COLOR_SOMBRA)
+        estilo.dibujar_texto(superficie, "puntos", self._f_chico, estilo.COLOR_TEXTO_SUAVE,
+                             (derecha, rect.bottom - 14), ancla="midright")
 
     def _dibujar_monedas(self, superficie, x, y, ancho, estado: Estado) -> int:
         estilo.dibujar_texto(superficie, "Monedas en el tablero", self._f_seccion,

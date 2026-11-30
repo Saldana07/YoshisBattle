@@ -6,8 +6,9 @@ archivo del proyecto debe leer `assets/` directamente.
 
 ## Estilo
 
-Pixel art. Si el juego los agranda, usa `pygame.transform.scale` (nunca `smoothscale`)
-y un factor entero.
+Pixel art. Los sprites se agrandan con un factor entero y sin suavizar. Hay una opcion de
+suavizado con Scale2x (`SUAVIZAR_ESCALADO` en `gui/cargador_sprites.py`) que esta apagada
+porque con esta hoja de Yoshi (24 x 38 px) se ve borroso.
 
 ## Lo que usa el juego hoy (`assets/sprites/`)
 
