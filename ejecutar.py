@@ -1,6 +1,8 @@
 """Lanzador de Yoshi's Battle: permite arrancar el juego desde la raiz del repositorio.
 
-    python ejecutar.py
+    python ejecutar.py                       juego con interfaz
+    python ejecutar.py --nivel Experto       salta la pantalla de inicio
+    python ejecutar.py --sin-interfaz ...    maquina contra maquina (ver --help)
 """
 import sys
 from pathlib import Path
