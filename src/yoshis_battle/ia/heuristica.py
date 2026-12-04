@@ -81,7 +81,7 @@ def evaluar(estado: Estado) -> float:
 
     movilidad_verde = len( reglas.movimientos_validos(estado, constantes.VERDE))
     movilidad_rojo = len( reglas.movimientos_validos(estado, constantes.ROJO))
-    h += 2.0 * (movilidad_verde - movilidad_rojo)
+    h += 0.25 * (movilidad_verde - movilidad_rojo)
 
     return max(-UTILIDAD_VICTORIA, min(UTILIDAD_VICTORIA, h))
 
