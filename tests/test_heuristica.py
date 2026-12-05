@@ -7,6 +7,11 @@ QUE VERIFICARA:
     - Un estado no terminal nunca alcanza UTILIDAD_VICTORIA en valor absoluto.
     - Con todo igual, tener mas puntos que el rival da un valor mayor.
     - Con todo igual, estar mas cerca de una moneda especial da un valor mayor.
+    - Intercambiar posiciones y puntajes de ambos jugadores invierte el signo
+      de la evaluacion.
+    - A igual distancia, una moneda especial aporta mas que una moneda normal.
+    - Una victoria terminal vale mas que un estado no terminal donde queda una
+      moneda especial cercana.
 """
 import sys
 import unittest
@@ -85,6 +90,44 @@ class TestHeuristica(unittest.TestCase):
             heuristica.evaluar(estado_lejos),
         )
 
+    def test_simetria_exacta(self):
+        # Si intercambiamos posiciones y puntos de Verde y Rojo, el signo debe invertirse
+        
+        monedas = frozenset({((3, 3), 3), ((0, 7), 1)})
+        estado_a = Estado((1, 2), (6, 5), monedas, puntos_verde=5, puntos_rojo=2)
+        estado_b = Estado((6, 5), (1, 2), monedas, puntos_verde=2, puntos_rojo=5)
+        self.assertAlmostEqual(
+            heuristica.evaluar(estado_a),
+            -heuristica.evaluar(estado_b),
+        )
+
+    def test_prioriza_moneda_especial_sobre_normal(self):
+        # A igual distancia (1 salto), una moneda especial (3 pts) vale más que una normal (1 pt)
+        
+        estado_especial = Estado(
+            (1, 2), (7, 7), frozenset({((3, 3), 3)}), puntos_verde=0, puntos_rojo=0
+        )
+        estado_normal = Estado(
+            (1, 2), (7, 7), frozenset({((3, 3), 1)}), puntos_verde=0, puntos_rojo=0
+        )
+        self.assertGreater(
+            heuristica.evaluar(estado_especial),
+            heuristica.evaluar(estado_normal),
+        )
+
+    def test_capturar_moneda_vale_mas_que_acercarse(self):
+        # Tener el punto ya capturado debe superar a estar a 1 salto de capturarlo
+        
+        estado_capturada = Estado(
+            (3, 3), (7, 7), frozenset(), puntos_verde=3, puntos_rojo=0
+        )
+        estado_a_un_salto = Estado(
+            (1, 2), (7, 7), frozenset({((3, 3), 3)}), puntos_verde=0, puntos_rojo=0
+        )
+        self.assertGreater(
+            heuristica.evaluar(estado_capturada),
+            heuristica.evaluar(estado_a_un_salto),
+        )
 
 if __name__ == "__main__":
     unittest.main()
